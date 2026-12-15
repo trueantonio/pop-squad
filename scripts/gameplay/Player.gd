@@ -4,6 +4,7 @@ class_name Player
 @export var speed: float = 320.0
 @export var jump_velocity: float = -560.0
 @export var gravity: float = 1500.0
+@export var bullet_scene: PackedScene
 
 @onready var muzzle: Marker2D = $Muzzle
 
@@ -29,7 +30,11 @@ func _handle_horizontal_move() -> void:
 	velocity.x = dir * speed
 
 func _shoot_up() -> void:
-	# Placeholder: por ahora solo imprime. El disparo real se añade en el siguiente paso.
-	# Mantener la dirección hacia arriba como define el GDD.
-	var spawn_pos := muzzle.global_position if muzzle else global_position
-	print("Attack up from ", spawn_pos)
+	if bullet_scene == null:
+		push_warning("Player: bullet_scene no asignada.")
+		return
+	var bullet := bullet_scene.instantiate()
+	bullet.global_position = muzzle.global_position if muzzle else global_position
+	# El disparo siempre es hacia arriba (GDD)
+	bullet.set("direction", Vector2.UP)
+	get_tree().current_scene.add_child(bullet)

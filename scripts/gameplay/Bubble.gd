@@ -1,4 +1,4 @@
-extends Area2D
+extends CharacterBody2D
 class_name Bubble
 
 signal popped
@@ -8,15 +8,27 @@ signal popped
 @export var direction: Vector2 = Vector2(0.7, -0.6)
 @export var color: Color = Color(1, 0.4, 0.4, 0.85)
 
-const BOUNDS := Rect2(Vector2(0, 0), Vector2(1920, 1080))
+# Límites de juego (pantalla 1920x1080 con margen de 32px por lado)
+const BOUNDS := Rect2(Vector2(32, 32), Vector2(1856, 1016))
 
 func _ready() -> void:
 	_update_collision()
 	queue_redraw()
 
-func _process(delta: float) -> void:
-	position += direction.normalized() * speed * delta
-	_bounce_on_bounds()
+func _physics_process(delta: float) -> void:
+	# Movimiento manual + rebote con bloques/paredes mediante move_and_slide
+	velocity = direction.normalized() * speed
+	move_and_slide()
+
+	# Rebote contra colisiones (paredes/bloques StaticBody2D)
+	if get_slide_collision_count() > 0:
+		var collision := get_slide_collision(0)
+		var normal := collision.get_normal()
+		direction = direction.bounce(normal)
+		# Empuja un poco fuera para evitar quedarse pegada
+		global_position += normal * 1.0
+
+	_clamp_to_bounds()
 	queue_redraw()
 
 func _draw() -> void:
@@ -33,20 +45,25 @@ func _update_collision() -> void:
 		shape_node.shape = circle
 	circle.radius = radius
 
-func _bounce_on_bounds() -> void:
-	# Rebote simple contra los bordes fijos de pantalla (1920x1080)
-	if position.x - radius <= BOUNDS.position.x:
-		position.x = BOUNDS.position.x + radius
+func _clamp_to_bounds() -> void:
+	# Seguridad: mantener dentro del área jugable (margen 32px)
+	var min_x := BOUNDS.position.x + radius
+	var max_x := BOUNDS.end.x - radius
+	var min_y := BOUNDS.position.y + radius
+	var max_y := BOUNDS.end.y - radius
+
+	if global_position.x < min_x:
+		global_position.x = min_x
 		direction.x = abs(direction.x)
-	elif position.x + radius >= BOUNDS.end.x:
-		position.x = BOUNDS.end.x - radius
+	elif global_position.x > max_x:
+		global_position.x = max_x
 		direction.x = -abs(direction.x)
 
-	if position.y - radius <= BOUNDS.position.y:
-		position.y = BOUNDS.position.y + radius
+	if global_position.y < min_y:
+		global_position.y = min_y
 		direction.y = abs(direction.y)
-	elif position.y + radius >= BOUNDS.end.y:
-		position.y = BOUNDS.end.y - radius
+	elif global_position.y > max_y:
+		global_position.y = max_y
 		direction.y = -abs(direction.y)
 
 func pop() -> void:
